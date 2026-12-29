@@ -1,0 +1,43 @@
+
+{
+  "project": "kd-research",
+  "timezone": "Asia/Taipei",
+  "test_symbols": [
+    {
+      "name": "加權指數",
+      "symbol": "TAIEX",
+      "yahoo_symbol": "^TWII",
+      "fugle_symbol": null
+    },
+    {
+      "name": "台積電",
+      "symbol": "2330",
+      "yahoo_symbol": "2330.TW",
+      "fugle_symbol": "2330"
+    },
+    {
+      "name": "聯發科",
+      "symbol": "2454",
+      "yahoo_symbol": "2454.TW",
+      "fugle_symbol": "2454"
+    }
+  ],
+  "intervals": [
+    "1d",
+    "15m",
+    "60m"
+  ],
+  "daily": {
+    "source": "yfinance",
+    "mode": "on_demand",
+    "keep_recent_cache": true
+  },
+  "intraday": {
+    "source": "fugle",
+    "mode": "incremental",
+    "save_format": "parquet"
+  },
+  "api": {
+    "fugle_key_env": "FUGLE_API_KEY"
+  }
+}
