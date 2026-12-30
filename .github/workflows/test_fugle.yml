@@ -1,0 +1,32 @@
+name: Test Fugle API
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Test Fugle API
+        env:
+          FUGLE_API_KEY: ${{ secrets.FUGLE_API_KEY }}
+        run: python scripts/test_fugle.py
+
+      - name: Upload test data
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fugle-test-data
+          path: data/test/2330_15m_test.csv
