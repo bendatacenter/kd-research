@@ -1,0 +1,79 @@
+# KD Research Project Handoff / Status
+Last updated: 2027-01-02 (Taiwan)
+
+## 1. Project goal
+Build an automated Taiwan listed/OTC stock and ETF research system for 15m, 60m and daily price action, focused on bottom signals and rebound candidates. Usual research horizon: 1–2 weeks. Results must be reproducible and clearly distinguish verified work from pending work.
+
+## 2. Binding rules (do not silently change)
+1. **15m is the sole complete retained intraday source dataset.** Store Fugle native 15m candles.
+2. **Production 60m candles are derived from 15m.** Do not download/store a full-market native 60m duplicate.
+3. Fugle native 60m is used only for periodic/sample QA against derived 60m. Reasons: avoid one additional timeframe API request per symbol, avoid duplicate storage, and reduce data-transfer/API costs. Aggregation CPU cost is comparatively small.
+4. Daily OHLC can be derived from 15m; use native daily when needed for validation. Do not assume daily volume is always the same unit as summed intraday volume. For IX0001, Fugle documents intraday volume as turnover amount and daily volume as shares; do not compare these.
+5. Keep the 13:30 closing-auction 15m bar and ensure it is included in the final 13:00 60m candle.
+6. Tested full-session structure: 19 15m bars (18 regular + closing auction) and 5 60m bars (4 regular + final bar). Do not force these counts on instruments/sessions with no-trade intervals; missing bars can be legitimate.
+7. Exclude odd-lot trades from minute technical analysis.
+8. **Do not add test symbols.** Existing validation set only: 2330, 2454, IX0001. The user explicitly said not to test other symbols.
+9. Do not implement old wave segmentation, same-wave/different-wave, or B/R rules. The user will provide revised definitions; wait for them.
+10. Never claim a test passed unless the actual workflow/log/artifact verifies it. Separate completed, pending and inferred results.
+
+## 3. System architecture
+- Data provider: Fugle Market Data API; API key stored in GitHub Actions Secret FUGLE_API_KEY. Never ask the user to paste it.
+- Repository: https://github.com/bendatacenter/kd-research
+- Automation: GitHub Actions workflow at .github/workflows/test_fugle.yml; scheduled weekdays 15:00 Taiwan time (0 7 * * 1-5), plus manual dispatch.
+- Raw store target: Fugle native 15m, incremental and deduplicated by symbol + candle timestamp.
+- Derived layer: 60m aggregated from 15m; daily OHLC aggregated from 15m where appropriate.
+- QA layer: native 60m sampled and compared to derived 60m using exact candle-start timestamp outer join, OHLCV exact comparison without rounding; report unmatched rows on both sides.
+- Outputs: CSV/Parquet test artifacts and JSON reports. Current Actions artifacts expire after 30 days; they are temporary QA outputs, not a durable database.
+- Long-term goal: all Taiwan listed/OTC stocks and ETFs, but do not scale universe ingestion until data rules and reliability are proven.
+
+## 4. Confirmed benchmark results
+### 21 trading sessions (2026-12-02 to 2027-01-01)
+- 2330: 399 15m, 105 native 60m; all 105 OHLCV exact.
+- 2454: 399 15m, 105 native 60m; all 105 OHLCV exact.
+- IX0001: 399 15m, 105 native 60m; all 105 OHLCV exact; 21 native daily OHLC also matched 15m-derived daily OHLC.
+- All three: 19 15m and 5 60m per session; no duplicate timestamps.
+- This is internal Fugle timeframe consistency, not independent exchange-feed validation.
+
+### 90 calendar-day extension (2026-10-03 to 2027-01-01; 60 returned sessions)
+Workflow runs:
+- 2330 + 2454 + IX0001: https://github.com/bendatacenter/kd-research/actions/runs/53169293038
+- Repeat run from near-simultaneous commits: https://github.com/bendatacenter/kd-research/actions/runs/53169298066
+
+Verified from job logs:
+- 2330: 1,140 15m rows; 300 native 60m rows; 60 derived daily rows; zero duplicate timestamps; 300/300 timestamps paired; zero unmatched on either side; open/high/low/close/volume all exact.
+- 2454: same counts; zero duplicates; 300/300 paired; zero unmatched; all five OHLCV fields exact.
+- IX0001: 1,140 15m; 300 native 60m; 60 native daily; 19 15m and 5 60m bars in each of 60 sessions; zero duplicates; 300/300 60m paired and all OHLCV exact; 60/60 daily dates paired and OHLC exact. Daily volume intentionally not compared because units differ.
+- Thus the 90-day test passed for the three existing instruments. This is stronger internal consistency evidence, still not independent TWSE/TPEx source comparison or a full-history guarantee.
+
+## 5. Technical indicator and signal research
+- Investigate existing Fugle technical indicator API and GitHub/open-source work to avoid reinventing indicator calculations.
+- Check current subscription entitlement and endpoint constraints for KDJ/KD, MACD, Bollinger Bands (BBANDS) and RSI before relying on Fugle indicator endpoints. Do not call paid endpoints unless entitlement is confirmed.
+- Inventory mature open-source libraries (for example technicalindicators, pandas-ta, TA-Lib alternatives) and compare outputs against chart software and known formula parameters.
+- KD, MACD and Bollinger numerical calculations should use a verified existing implementation where possible; do not write algorithms from scratch without reason.
+- Divergence detection is separate from indicator calculation: price swing lows and KD troughs must be paired correctly; user requires visual confirmation of price K-line and KD subgraph troughs. Generic web signals do not replace user definitions.
+- User recently asked to pause daily Taiwan 50 verification until KD project data is ready, and to examine K/D trough/peak changes, cross-up and MACD.
+
+## 6. Signal definitions and analysis requirements
+- Three bottom-signal types are planned, including same-wave/different-wave and break-low divergence concepts, but revised exact definitions are pending from the user.
+- Do not implement prior L/H segmentation or B/R formula definitions until the user supplies updated rules.
+- Preserve independent identification/pairing of price lows and KD troughs; do not assume their extrema occur on the same candle.
+- Track 15m divergence as an early warning before 60m signals, including first and second 15m divergences within a decline when applicable.
+- 60m KD > 80 during a decline is a warning/event to track, not automatically a buy signal.
+- MACD bars/line and volume are supporting context; Bollinger can be added after indicator source/parameters are validated.
+- Charts should align price K-lines and KD subgraph by timestamp, with visible trough pairings and source/date metadata. A generated chart does not replace required visual review.
+
+## 7. Next tasks (priority order)
+1. Record the 90-day pass in README and this handoff; prevent duplicate workflow runs by batching edits into one commit.
+2. Inspect and document the current Fugle subscription/API entitlement and endpoint constraints for technical indicators (KDJ, MACD, BBANDS); do not call paid endpoints unless entitlement is confirmed.
+3. Inventory existing GitHub/open-source indicator libraries and select a low-maintenance candidate. Verify formulas/parameters and compare against chart software for 2330 only; do not add symbols.
+4. Implement indicator calculation validation for KD/KDJ, MACD and Bollinger using an existing library or verified local code. Document exact parameters, warm-up behavior, missing-bar behavior and rounding.
+5. Build robust 15m-to-60m aggregation tests and preserve 13:30 closing-auction handling; current 90-day pass is a three-instrument benchmark, not proof for all instruments.
+6. Assess 15m incremental ingestion, retry/backoff, rate limits, deduplication, holiday handling and durable storage. Do not mistake 30-day Actions artifacts for a database.
+7. After indicator verification, implement the user's revised divergence definitions when supplied, then charts and synthetic tests.
+8. Only after the above, plan broader all-market automation. Do not add symbols to the comparison test set without explicit permission.
+
+## 8. Known caveats
+- Current aggregation code uses timestamp floor-to-hour grouping; verify this matches official session boundaries and closing-auction treatment for relevant instrument types before production-wide deployment.
+- A 90-calendar-day window yielded 60 sessions in this tested period.
+- Two near-simultaneous commits triggered duplicate Actions runs. Both succeeded, but future edits should be batched.
+- The index volume-unit distinction is important; do not apply stock volume assumptions to index data.
