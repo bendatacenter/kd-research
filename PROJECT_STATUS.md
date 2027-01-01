@@ -77,3 +77,23 @@ Verified from job logs:
 - A 90-calendar-day window yielded 60 sessions in this tested period.
 - Two near-simultaneous commits triggered duplicate Actions runs. Both succeeded, but future edits should be batched.
 - The index volume-unit distinction is important; do not apply stock volume assumptions to index data.
+
+
+## 9. Fugle technical-indicator API entitlement check (2027-01-02)
+Current official Fugle pricing page shows:
+- Basic/free user: technical-indicator API is not included.
+- Developer plan: technical indicators included at 60 requests/minute.
+- Advanced plan: technical indicators included at 2,000 requests/minute.
+Official pricing: https://developer.fugle.tw/pricing/index.html
+
+Official technical endpoint docs found:
+- KDJ: /technical/kdj/{symbol}; requires rPeriod, kPeriod, dPeriod.
+- MACD: /technical/macd/{symbol}; requires fast, slow, signal.
+- Bollinger Bands: /technical/bb/{symbol}; requires period.
+- Each endpoint supports 15m, 60m and daily intervals. Intraday indicator queries cannot specify from/to and return the latest 30 days.
+Official docs:
+- https://developer.fugle.tw/docs/data/http-api/technical/kdj/
+- https://developer.fugle.tw/docs/data/http-api/technical/macd/
+- https://developer.fugle.tw/docs/data/http-api/technical/bb/
+
+Project implication: do not use these paid Fugle indicator endpoints under the current Basic/free entitlement. Prefer a mature local open-source indicator library computed from retained 15m/derived 60m data, then validate its parameters/results against the charting platform. No paid API calls have been made.
