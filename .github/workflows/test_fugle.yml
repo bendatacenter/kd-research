@@ -1,10 +1,11 @@
-name: Test Fugle API and benchmark 2330
+name: Taiwan market data benchmark
 
 on:
   workflow_dispatch:
   push:
     paths:
       - "scripts/benchmark_2330_storage.py"
+      - "scripts/benchmark_index_IX0001.py"
       - ".github/workflows/test_fugle.yml"
   schedule:
     # 15:00 Taiwan time, weekdays; run after the regular session.
@@ -26,16 +27,21 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Run 2330 storage and aggregation benchmark
+      - name: Benchmark 2330 and 2454 stocks
         env:
           FUGLE_API_KEY: ${{ secrets.FUGLE_API_KEY }}
         run: python scripts/benchmark_2330_storage.py
 
-      - name: Upload benchmark data and report
+      - name: Validate Taiwan Weighted Index IX0001
+        env:
+          FUGLE_API_KEY: ${{ secrets.FUGLE_API_KEY }}
+        run: python scripts/benchmark_index_IX0001.py
+
+      - name: Upload benchmark data and reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: 2330-storage-benchmark
-          path: data/benchmark/
+          name: taiwan-market-data-benchmark
+          path: data/
           if-no-files-found: warn
           retention-days: 30
