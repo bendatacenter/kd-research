@@ -119,3 +119,5 @@ Initial parameters (provisional pending chart-software comparison):
 Important validation status:
 - Code and workflow changes have been committed, but the newly added indicator step has NOT yet been verified by a successful GitHub Actions run. Do not describe the output CSVs as generated until an artifact/log confirms it.
 - Parameters are starting defaults, not yet confirmed to match the user's charting software. Next: run the workflow, inspect artifacts, then compare 2330 KD and MACD values against the user's charting platform using identical bars, periods, initialization, and histogram convention.
+
+- KD warm-up correction: the first 8 bars remain NaN because a complete 9-bar RSV window is not yet available; K/D state starts from 50 when the first valid RSV appears. A zero high-low range after warm-up is assigned RSV=50.
