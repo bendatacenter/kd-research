@@ -121,3 +121,21 @@ Important validation status:
 - Parameters are starting defaults, not yet confirmed to match the user's charting software. Next: run the workflow, inspect artifacts, then compare 2330 KD and MACD values against the user's charting platform using identical bars, periods, initialization, and histogram convention.
 
 - KD warm-up correction: the first 8 bars remain NaN because a complete 9-bar RSV window is not yet available; K/D state starts from 50 when the first valid RSV appears. A zero high-low range after warm-up is assigned RSV=50.
+
+
+## 11. Bollinger Bands and moving averages added (2027-01-02)
+User requirement: Bollinger upper/lower band price breakthroughs are important events and must be calculated and recorded; moving-average lines are also required.
+
+Implementation committed in `scripts/calculate_indicators.py` (commit `600b5abf8ed31ea5f2b93efafe3acce77234415f`):
+- Bollinger Bands via TA-Lib: 20-period SMA middle line, upper/lower bands at +/-2 standard deviations (provisional defaults pending comparison with the user's charting software).
+- Moving averages via TA-Lib SMA on close: MA5, MA10, MA20 and MA60.
+- Bollinger events distinguish intrabar penetration from closing-price confirmation:
+  - Upper: high > upper band; close > upper band.
+  - Lower: low < lower band; close < lower band.
+- Each timeframe indicator CSV stores band values, MA values and all four event flags. A separate event CSV is written for each timeframe with event date, OHLC, band levels and event type.
+- Indicator parameter JSON records MA and Bollinger parameters and event definitions.
+- Scope remains 2330 only; 15m is native input, 60m and daily are derived from 15m.
+
+Interpretation rule: an intrabar high/low crossing is recorded as a touch/penetration; a close outside the band is separately recorded as a confirmed close breakout. These are not treated as equivalent signals.
+
+Validation status: code committed, but execution and generated CSV/event outputs are not yet verified by a successful GitHub Actions run. MA periods (5/10/20/60) and Bollinger (20,2) are sensible starting defaults, not yet confirmed to match the user's charting platform.
