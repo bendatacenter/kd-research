@@ -1,2 +1,15 @@
 KD research for Taiwan stocks.
 Step 1: confirm Fugle can download 15m/60m historical data
+
+## 2330 benchmark (2027-01-02)
+
+- Automated GitHub Actions benchmark: `scripts/benchmark_2330_storage.py`.
+- Fetch window in the successful run: 2026-12-02 to 2027-01-01 (21 trading days returned).
+- 15m: 399 rows; 19 bars on each of 21 trading days; 0 duplicate timestamps.
+- Native 60m: 105 rows; 5 bars on each of 21 trading days; 0 duplicate timestamps.
+- Aggregating 15m to 60m matched all 105 native 60m bars exactly for OHLCV.
+- Derived daily bars: 21 rows.
+- File sizes (single symbol, 21 sessions): 15m CSV 20,163 B / Parquet Zstandard 8,905 B; 60m CSV 5,398 B / Parquet Zstandard 5,743 B; daily CSV 890 B / Parquet Zstandard 4,942 B.
+- Daily bars are small enough that Parquet metadata overhead exceeds CSV in this sample. Keep daily data derived/on-demand for now.
+- Workflow runs weekdays at 15:00 Taiwan time and can also be started manually. Each run uploads a 30-day rolling benchmark artifact for 30 days.
+- This is a measurement artifact, not yet a durable historical database. No volume unit is asserted here; confirm Fugle's unit definition before cross-source comparisons.
