@@ -23,6 +23,10 @@ KD_D = 3
 MACD_FAST = 12
 MACD_SLOW = 26
 MACD_SIGNAL = 9
+BB_PERIOD = 20
+BB_STD_UP = 2.0
+BB_STD_DOWN = 2.0
+MA_PERIODS = (5, 10, 20, 60)
 
 
 def calculate_kd(frame: pd.DataFrame) -> pd.DataFrame:
@@ -33,11 +37,16 @@ def calculate_kd(frame: pd.DataFrame) -> pd.DataFrame:
     highest = high.rolling(KD_RSV, min_periods=KD_RSV).max()
     span = highest - lowest
     rsv = ((close - lowest) / span * 100.0).where(span != 0)
-    # Flat rolling range: carry the previous RSV; if no previous value, use 50.
-    rsv = rsv.fillna(50.0)
+    # Keep the first KD_RSV-1 bars missing; initialize recursion at first valid RSV.
+    # A zero range after warm-up uses RSV=50.
+    rsv = rsv.mask(span.eq(0), 50.0)
     k_values, d_values = [], []
     k_prev = d_prev = 50.0
     for value in rsv.to_numpy(dtype=float):
+        if np.isnan(value):
+            k_values.append(np.nan)
+            d_values.append(np.nan)
+            continue
         k_prev = ((KD_K - 1) * k_prev + value) / KD_K
         d_prev = ((KD_D - 1) * d_prev + k_prev) / KD_D
         k_values.append(k_prev)
@@ -54,6 +63,33 @@ def calculate(frame: pd.DataFrame, timeframe: str) -> pd.DataFrame:
     out["DIF"] = dif
     out["DEA"] = dea
     out["MACD_HIST_2X"] = (dif - dea) * 2.0
+
+    # Simple moving averages of closing price.
+    for period in MA_PERIODS:
+        out[f"MA{period}"] = talib.SMA(close, timeperiod=period)
+
+    # Bollinger Bands: 20-period SMA with +/-2 standard deviations.
+    upper, middle, lower = talib.BBANDS(
+        close, timeperiod=BB_PERIOD, nbdevup=BB_STD_UP,
+        nbdevdn=BB_STD_DOWN, matype=0
+    )
+    out["BB_UPPER"] = upper
+    out["BB_MIDDLE"] = middle
+    out["BB_LOWER"] = lower
+
+    # Record both intrabar penetration and closing-price confirmation.
+    high = pd.to_numeric(out["high"], errors="raise").to_numpy(dtype=float)
+    low = pd.to_numeric(out["low"], errors="raise").to_numpy(dtype=float)
+    out["BB_UPPER_TOUCH"] = high > upper
+    out["BB_LOWER_TOUCH"] = low < lower
+    out["BB_UPPER_CLOSE_BREAK"] = close > upper
+    out["BB_LOWER_CLOSE_BREAK"] = close < lower
+    out["BB_BREAK_EVENT"] = np.select(
+        [out["BB_UPPER_CLOSE_BREAK"], out["BB_LOWER_CLOSE_BREAK"],
+         out["BB_UPPER_TOUCH"], out["BB_LOWER_TOUCH"]],
+        ["upper_close_break", "lower_close_break", "upper_intrabar_touch", "lower_intrabar_touch"],
+        default=""
+    )
     out["timeframe"] = timeframe
     return out
 
@@ -95,7 +131,14 @@ def main():
             "last_timestamp": str(result["date"].iloc[-1]),
             "valid_kd_rows": int(result["K"].notna().sum()),
             "valid_macd_rows": int(result["DIF"].notna().sum()),
+            "valid_bb_rows": int(result["BB_UPPER"].notna().sum()),
+            "bb_upper_intrabar_events": int(result["BB_UPPER_TOUCH"].fillna(False).sum()),
+            "bb_lower_intrabar_events": int(result["BB_LOWER_TOUCH"].fillna(False).sum()),
+            "bb_upper_close_breaks": int(result["BB_UPPER_CLOSE_BREAK"].fillna(False).sum()),
+            "bb_lower_close_breaks": int(result["BB_LOWER_CLOSE_BREAK"].fillna(False).sum()),
         }
+        events = result.loc[result["BB_BREAK_EVENT"].ne(""), ["date", "close", "high", "low", "BB_UPPER", "BB_LOWER", "BB_BREAK_EVENT"]]
+        events.to_csv(ROOT / f"{SYMBOL}_{timeframe}_bollinger_events.csv", index=False, encoding="utf-8-sig")
     metadata = {
         "symbol": SYMBOL,
         "source": "Fugle native 15m CSV",
@@ -106,6 +149,13 @@ def main():
         "macd": {"library": "TA-Lib", "fast": MACD_FAST, "slow": MACD_SLOW, "signal": MACD_SIGNAL,
                  "dif": "EMA(close, fast) - EMA(close, slow)", "dea": "EMA(DIF, signal)",
                  "histogram": "2*(DIF-DEA)"},
+        "moving_averages": {"method": "SMA of close", "periods": list(MA_PERIODS)},
+        "bollinger_bands": {"library": "TA-Lib", "period": BB_PERIOD,
+                            "upper_stddev": BB_STD_UP, "lower_stddev": BB_STD_DOWN,
+                            "middle": "20-period SMA",
+                            "event_recording": ["intrabar high > upper", "intrabar low < lower",
+                                                "close > upper", "close < lower"],
+                            "event_outputs": "one CSV per timeframe; all four event flags also stored in indicator CSV"},
         "rounding": "No rounding in stored numeric columns",
         "outputs": results,
     }
