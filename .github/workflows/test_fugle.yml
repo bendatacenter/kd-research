@@ -7,6 +7,7 @@ on:
       - "scripts/benchmark_2330_storage.py"
       - "scripts/benchmark_index_IX0001.py"
       - "scripts/calculate_indicators.py"
+      - "tests/**"
       - "requirements.txt"
       - ".github/workflows/test_fugle.yml"
   schedule:
@@ -28,6 +29,9 @@ jobs:
 
       - name: Install dependencies
         run: pip install -r requirements.txt
+
+      - name: Run indicator and aggregation unit tests
+        run: python -m unittest discover -s tests -v
 
       - name: Benchmark 2330 and 2454 stocks
         env:
