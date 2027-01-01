@@ -6,6 +6,8 @@ on:
     paths:
       - "scripts/benchmark_2330_storage.py"
       - "scripts/benchmark_index_IX0001.py"
+      - "scripts/calculate_indicators.py"
+      - "requirements.txt"
       - ".github/workflows/test_fugle.yml"
   schedule:
     # 15:00 Taiwan time, weekdays; run after the regular session.
@@ -36,6 +38,9 @@ jobs:
         env:
           FUGLE_API_KEY: ${{ secrets.FUGLE_API_KEY }}
         run: python scripts/benchmark_index_IX0001.py
+
+      - name: Calculate 2330 KD and MACD indicators
+        run: python scripts/calculate_indicators.py
 
       - name: Upload benchmark data and reports
         if: always()
