@@ -137,7 +137,21 @@ def main():
             "bb_upper_close_breaks": int(result["BB_UPPER_CLOSE_BREAK"].fillna(False).sum()),
             "bb_lower_close_breaks": int(result["BB_LOWER_CLOSE_BREAK"].fillna(False).sum()),
         }
-        events = result.loc[result["BB_BREAK_EVENT"].ne(""), ["date", "close", "high", "low", "BB_UPPER", "BB_LOWER", "BB_BREAK_EVENT"]]
+        event_columns = {
+            "BB_UPPER_TOUCH": "upper_intrabar_penetration",
+            "BB_LOWER_TOUCH": "lower_intrabar_penetration",
+            "BB_UPPER_CLOSE_BREAK": "upper_close_breakout",
+            "BB_LOWER_CLOSE_BREAK": "lower_close_breakout",
+        }
+        event_frames = []
+        for flag, event_name in event_columns.items():
+            selected = result.loc[result[flag].fillna(False),
+                                  ["date", "open", "high", "low", "close", "BB_UPPER", "BB_LOWER"]].copy()
+            selected["event_type"] = event_name
+            event_frames.append(selected)
+        events = (pd.concat(event_frames, ignore_index=True) if event_frames
+                  else pd.DataFrame(columns=["date", "open", "high", "low", "close", "BB_UPPER", "BB_LOWER", "event_type"]))
+        events = events.sort_values(["date", "event_type"])
         events.to_csv(ROOT / f"{SYMBOL}_{timeframe}_bollinger_events.csv", index=False, encoding="utf-8-sig")
     metadata = {
         "symbol": SYMBOL,
