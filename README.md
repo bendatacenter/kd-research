@@ -30,3 +30,21 @@ Measured Parquet Zstandard sizes over 21 sessions:
 - 2454: 15m 9,186 B; 60m 5,992 B.
 
 A rough planning estimate using the two-symbol average and 250 sessions/year is about 178 KB per symbol-year for retaining both 15m and native 60m Parquet. At 2,000 symbols this is about 355 MB/year, or about 1.8 GB for five years. This is a planning estimate from only two symbols and one 21-session sample, not a guaranteed storage forecast. Daily bars are derived from 15m and are not included in the retained-data estimate.
+
+## Taiwan Weighted Index (IX0001) timeframe validation (2027-01-02)
+
+Source and API contract:
+- Fugle Historical Candles endpoint: `/historical/candles/IX0001`.
+- Fugle documents IX0001 as a supported index for daily and intraday candle queries. A single date-range request must be shorter than one year; intraday history is documented from 2023-05-23.
+- Fugle documents index intraday `volume` as turnover amount, while index daily/weekly/monthly `volume` is share volume. These two volume fields must not be compared or summed as if they shared a unit.
+
+Measured window: 2026-12-02 through 2027-01-01 (21 trading sessions returned).
+- 15m: 399 rows; exactly 19 bars per session; 0 duplicate timestamps.
+- Native 60m: 105 rows; exactly 5 bars per session; 0 duplicate timestamps.
+- Native daily: 21 rows; 0 duplicate dates.
+- All 105 native 60m bars matched aggregation of 15m bars exactly on OHLCV.
+- All 21 native daily bars matched 15m-derived OHLC exactly.
+- Daily volume was intentionally not compared with summed intraday volume because Fugle documents different units for index intraday and daily data.
+- The 15m series includes a 13:30 closing-auction bar; the final native 60m candle starts at 13:00 and includes the final 15m bars. Observed counts match the expected 18+1 and 4+1 structure for this sample.
+
+This validates Fugle's IX0001 source and timeframe consistency over the sampled 21 sessions. It does not yet constitute an independent exchange-feed comparison or a long-history test.
