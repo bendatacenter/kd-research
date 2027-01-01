@@ -4,3 +4,4 @@ numpy
 yfinance
 requests
 pyarrow
+TA-Lib>=0.6.0
