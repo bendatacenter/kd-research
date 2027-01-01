@@ -12,7 +12,7 @@ if not API_KEY:
 
 SYMBOLS = ["2330", "2454"]
 END_DATE = date.today()
-START_DATE = END_DATE - timedelta(days=30)
+START_DATE = END_DATE - timedelta(days=90)
 OUT = Path("data/benchmark")
 OUT.mkdir(parents=True, exist_ok=True)
 HEADERS = {"X-API-KEY": API_KEY}
@@ -54,12 +54,13 @@ for symbol in SYMBOLS:
              volume=("volume", "sum"))
     )
     native = m60.rename(columns={"date": "hour_start"})
-    merged = native.merge(agg, on="hour_start", how="inner", suffixes=("_60m", "_15m"))
+    merged = native.merge(agg, on="hour_start", how="outer", suffixes=("_60m", "_15m"), indicator=True)
     fields = ["open", "high", "low", "close", "volume"]
-    checks = {field: bool((merged[f"{field}_60m"] == merged[f"{field}_15m"]).all()) for field in fields}
-    matched_rows = int(len(merged))
-    unmatched_native = int(len(native) - matched_rows)
-    unmatched_aggregate = int(len(agg) - matched_rows)
+    paired = merged[merged["_merge"] == "both"]
+    checks = {field: bool((paired[f"{field}_60m"] == paired[f"{field}_15m"]).all()) for field in fields}
+    matched_rows = int((merged["_merge"] == "both").sum())
+    unmatched_native = int((merged["_merge"] == "left_only").sum())
+    unmatched_aggregate = int((merged["_merge"] == "right_only").sum())
 
     daily = (
         m15.assign(trade_date=m15["date"].dt.date)
@@ -95,6 +96,7 @@ for symbol in SYMBOLS:
             "unmatched_15m_hour_groups": unmatched_aggregate,
             "field_exact_match": checks,
             "all_fields_exact_match": bool(all(checks.values()) and unmatched_native == 0 and unmatched_aggregate == 0),
+            "comparison_method": "outer join on exact candle start timestamp; compare OHLCV without rounding",
         },
         "file_sizes": sizes,
         "daily_bar_sample": daily.tail(3).astype({"trade_date": str}).to_dict(orient="records"),
