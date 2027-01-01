@@ -97,3 +97,25 @@ Official docs:
 - https://developer.fugle.tw/docs/data/http-api/technical/bb/
 
 Project implication: do not use these paid Fugle indicator endpoints under the current Basic/free entitlement. Prefer a mature local open-source indicator library computed from retained 15m/derived 60m data, then validate its parameters/results against the charting platform. No paid API calls have been made.
+
+
+## 10. KD/MACD implementation decision and first code commit (2027-01-02)
+Open-source inventory:
+- TA-Lib is the selected mature library for MACD. Its official Python wrapper supports MACD, Stochastic/KDJ and many other indicators; BSD-2-Clause license. See https://github.com/TA-Lib/ta-lib-python and https://ta-lib.org/.
+- Other projects such as pandas-ta expose MACD and BBANDS, but TA-Lib is preferred for the first MACD reference implementation due to its long-standing, widely used core and documented Python wheels.
+- For Taiwan-style KD, the project implements the explicitly documented RSV + recursive K/D smoothing formula rather than assume a generic Stochastic/KDJ implementation matches Taiwan charting conventions.
+
+First implementation committed:
+- scripts/calculate_indicators.py
+- requirements.txt adds TA-Lib>=0.6.0
+- GitHub Actions workflow adds a 2330 indicator-calculation step and uploads its CSV/JSON outputs.
+- Scope is 2330 only; no other symbols are added or fetched for indicator work.
+
+Initial parameters (provisional pending chart-software comparison):
+- KD: RSV period 9; K smoothing 3; D smoothing 3; initial K=50, D=50; J=3K-2D; flat rolling range RSV=50.
+- MACD: TA-Lib MACD fast=12, slow=26, signal=9; DIF=MACD line; DEA=signal line; Taiwan-style histogram stored as 2*(DIF-DEA). No rounding in stored values.
+- Indicator outputs planned for 15m raw, 60m derived from 15m, and daily derived from 15m. 60m production indicators must not use native 60m input.
+
+Important validation status:
+- Code and workflow changes have been committed, but the newly added indicator step has NOT yet been verified by a successful GitHub Actions run. Do not describe the output CSVs as generated until an artifact/log confirms it.
+- Parameters are starting defaults, not yet confirmed to match the user's charting software. Next: run the workflow, inspect artifacts, then compare 2330 KD and MACD values against the user's charting platform using identical bars, periods, initialization, and histogram convention.
