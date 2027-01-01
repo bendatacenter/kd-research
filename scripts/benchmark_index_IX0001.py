@@ -12,7 +12,7 @@ if not API_KEY:
 
 SYMBOL = "IX0001"  # 臺灣加權股價指數
 END_DATE = date.today()
-START_DATE = END_DATE - timedelta(days=30)
+START_DATE = END_DATE - timedelta(days=90)
 OUT = Path("data/index_benchmark")
 OUT.mkdir(parents=True, exist_ok=True)
 URL = f"https://api.fugle.tw/marketdata/v1.0/stock/historical/candles/{SYMBOL}"
@@ -119,6 +119,7 @@ report = {
         "right_only": int((joined60["_merge"] == "right_only").sum()),
         "exact_field_match": hour_checks,
         "all_exact": bool(all(hour_checks.values())),
+        "comparison_method": "outer join on exact candle start timestamp; compare OHLCV without rounding",
     },
     "native_daily_vs_15m_aggregation": {
         "matched_days": int((daily_join["_merge"] == "both").sum()),
