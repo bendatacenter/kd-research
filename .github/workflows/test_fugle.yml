@@ -1,10 +1,17 @@
-name: Test Fugle API
+name: Test Fugle API and benchmark 2330
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - "scripts/benchmark_2330_storage.py"
+      - ".github/workflows/test_fugle.yml"
+  schedule:
+    # 15:00 Taiwan time, weekdays; run after the regular session.
+    - cron: "0 7 * * 1-5"
 
 jobs:
-  test:
+  benchmark:
     runs-on: ubuntu-latest
 
     steps:
@@ -19,21 +26,16 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Test Fugle 15-minute data
+      - name: Run 2330 storage and aggregation benchmark
         env:
           FUGLE_API_KEY: ${{ secrets.FUGLE_API_KEY }}
-        run: python scripts/test_fugle.py
+        run: python scripts/benchmark_2330_storage.py
 
-      - name: Test Fugle 60-minute data
-        env:
-          FUGLE_API_KEY: ${{ secrets.FUGLE_API_KEY }}
-        run: python scripts/test_fugle_60m.py
-
-      - name: Upload test data
-        if: success()
+      - name: Upload benchmark data and report
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: fugle-test-data
-          path: |
-            data/test/2330_15m_test.csv
-            data/test/2330_60m_test.csv
+          name: 2330-storage-benchmark
+          path: data/benchmark/
+          if-no-files-found: warn
+          retention-days: 30
