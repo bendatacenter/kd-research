@@ -7,6 +7,7 @@ on:
       - "scripts/benchmark_2330_storage.py"
       - "scripts/benchmark_index_IX0001.py"
       - "scripts/calculate_indicators.py"
+      - "scripts/fetch_extended_history.py"
       - "tests/**"
       - "requirements.txt"
       - ".github/workflows/test_fugle.yml"
@@ -46,7 +47,12 @@ jobs:
       - name: Calculate 2330 KD and MACD indicators
         run: python scripts/calculate_indicators.py
 
-      - name: Upload benchmark data and reports
+      - name: Fetch six-month 15m history and calculate indicators for 2330 and 2049
+        env:
+          FUGLE_API_KEY: ${{ secrets.FUGLE_API_KEY }}
+        run: python scripts/fetch_extended_history.py
+
+      - name: Upload benchmark and extended history data
         if: always()
         uses: actions/upload-artifact@v4
         with:
