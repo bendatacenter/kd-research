@@ -170,3 +170,41 @@ Next priorities:
 2. Add more deterministic tests for MACD histogram identity, SMA values, Bollinger band calculations and independent event-row recording.
 3. Investigate the current 60-session daily history limitation for MACD warm-up; extend only the authorized 2330 indicator-validation history if needed, without adding symbols.
 4. Keep the 15m-only raw intraday retention and derived 60m/daily architecture unchanged.
+
+
+## 13. Six-month extended history fetch verified (2027-01-02)
+
+Repository head at this report: `dc15130856e25ce5baec4e99f7c4e202b1155083`.
+
+Actions validation:
+- Run #13 (commit `dfab7585437996eca427b684197b216b00d42942`) failed in the extended-history step because the script could not import the repository `scripts` module. Earlier unit tests, 2330/2454 benchmark, IX0001 validation and 2330 indicator calculation passed.
+- Fixed the import path by adding the repository root to `sys.path` in `scripts/fetch_extended_history.py`.
+- Run #14 (commit `dc15130856e25ce5baec4e99f7c4e202b1155083`) completed successfully. All steps passed, including six-month fetch and indicator calculation for 2330 and 2049.
+
+Run #14 artifact:
+- Name: `taiwan-market-data-benchmark`
+- ID: `18447386589`
+- Size: 1,756,920 bytes
+- SHA256: `e7110000591d69be84e0e72a0bcea6af79abbe7302640b68a558781ff9e76d8c`
+- Created: 2027-01-02 13:05:47 Taiwan time
+- Expires: 2027-02-01 13:05:46 Taiwan time
+
+Six-month extended history (2026-07-02 through 2027-01-02 requested; latest available trade date 2026-12-31):
+- 2330: 2,356 native 15m rows, 620 derived 60m rows, 124 derived daily rows; 124 trading sessions; exactly 19 15m bars per session; duplicate 15m timestamps 0.
+- 2049: same counts: 2,356 15m, 620 derived 60m, 124 daily; 124 sessions; exactly 19 15m bars per session; duplicate 15m timestamps 0.
+- For both symbols, 60m and daily are derived from 15m. No native 60m data is fetched in this extended-history step.
+- Indicators calculated for each timeframe. Valid rows per symbol: 15m KD 2,348 / MACD 2,323 / BB 2,337; derived 60m KD 612 / MACD 587 / BB 601; daily KD 116 / MACD 91 / BB 105.
+- These are successful API/workflow outputs, not yet independently cross-checked against an exchange source or the user's charting software.
+- Artifact storage is temporary (30 days), not a durable long-term archive.
+
+Fugle documentation checked on 2027-01-02:
+- Historical candles supports 15m, 60m and daily intervals, and each query range must be less than one year.
+- Historical intraday data is documented from 2023-05-23.
+- 15m whole-share data excludes zero-trade intervals; 13:30 closing-auction match is its own candle.
+- Historical data is updated by 16:30 on trading days.
+- Source: https://developer.fugle.tw/docs/data/http-api/historical/candles/
+
+Next priorities:
+1. Download and inspect Run #14 artifact contents and verify the actual CSV/Parquet files and report values.
+2. Decide a durable storage approach for six-month 15m raw history without changing the 15m-only raw-data architecture; the current Actions artifact expires after 30 days.
+3. Build a low-point study dataset: identify historical price troughs separately from KD troughs, then pair by timestamp and retain pre-low windows (10/5/3/1 bars) for KD, MACD, Bollinger, MA, volume, ATR and RSI. Do not encode unconfirmed wave definitions or use future bars in pre-low warning features.
