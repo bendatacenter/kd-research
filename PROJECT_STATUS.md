@@ -208,3 +208,25 @@ Next priorities:
 1. Download and inspect Run #14 artifact contents and verify the actual CSV/Parquet files and report values.
 2. Decide a durable storage approach for six-month 15m raw history without changing the 15m-only raw-data architecture; the current Actions artifact expires after 30 days.
 3. Build a low-point study dataset: identify historical price troughs separately from KD troughs, then pair by timestamp and retain pre-low windows (10/5/3/1 bars) for KD, MACD, Bollinger, MA, volume, ATR and RSI. Do not encode unconfirmed wave definitions or use future bars in pre-low warning features.
+
+
+## 14. Artifact contents inspected and low-point research framework added (2027-01-02)
+
+- Downloaded Run #14 artifact ID `18447386589` and inspected its ZIP contents directly.
+- Archive contains 58 files. The extended folder contains raw 15m CSV/Parquet, derived 60m and daily CSV/Parquet, indicator outputs, Bollinger event files and `extended_history_report.json` for both 2330 and 2049.
+- Independently re-read the six raw/derived CSVs and six indicator CSVs from the archive:
+  - Both symbols: 15m 2,356 rows; derived 60m 620 rows; derived daily 124 rows.
+  - Timestamp duplicates: zero in all three timeframes.
+  - Each symbol has 124 sessions and exactly 19 15m bars per session.
+  - Indicator valid-row counts agree with the JSON report: 15m KD/MACD/BB 2,348/2,323/2,337; 60m 612/587/601; daily 116/91/105.
+- Artifact archive SHA256 and expiry remain as documented in section 13. This is still temporary storage; no durable archive was silently created.
+
+Research design:
+- Added `docs/low_point_pre_signal_research.md` in commit `6d97fe5e4e755c15ef7a8b31cc3032b2eb87dbd6`.
+- The document separates price-trough records from KD-trough records, specifies T-10/T-5/T-3/T-1/T observation windows for each timeframe, lists KD/MACD/BB/MA/volume and optional ATR/RSI features, and defines anti-lookahead rules.
+- It explicitly does not define a new price-wave detector or alter the user's pending bottom definitions. The framework is design documentation only; no feature-extraction code or trough labels have been implemented yet.
+
+Next priorities:
+1. Decide and execute a durable location for the 15m archive before the 2027-02-01 artifact expiry; any public repository storage should be deliberate because the repository is public.
+2. Implement timestamp-aligned pre-trough feature extraction only after confirming the existing indicator output columns and writing no-lookahead tests.
+3. Obtain the user's revised price-trough definition before implementing automatic price-low labeling. Continue to keep price trough and KD trough independent.
