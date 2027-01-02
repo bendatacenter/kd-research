@@ -94,6 +94,27 @@ def calculate(frame: pd.DataFrame, timeframe: str) -> pd.DataFrame:
     return out
 
 
+def build_bollinger_events(result: pd.DataFrame) -> pd.DataFrame:
+    """Return one row per Bollinger event; multiple event types may share a candle."""
+    event_columns = {
+        "BB_UPPER_TOUCH": "upper_intrabar_penetration",
+        "BB_LOWER_TOUCH": "lower_intrabar_penetration",
+        "BB_UPPER_CLOSE_BREAK": "upper_close_breakout",
+        "BB_LOWER_CLOSE_BREAK": "lower_close_breakout",
+    }
+    event_frames = []
+    columns = ["date", "open", "high", "low", "close", "BB_UPPER", "BB_LOWER"]
+    for flag, event_name in event_columns.items():
+        selected = result.loc[result[flag].fillna(False), columns].copy()
+        selected["event_type"] = event_name
+        event_frames.append(selected)
+    if not event_frames:
+        return pd.DataFrame(columns=columns + ["event_type"])
+    return pd.concat(event_frames, ignore_index=True).sort_values(
+        ["date", "event_type"]
+    ).reset_index(drop=True)
+
+
 def derive_60m(m15: pd.DataFrame) -> pd.DataFrame:
     x = m15.copy()
     x["date"] = pd.to_datetime(x["date"])
@@ -137,21 +158,7 @@ def main():
             "bb_upper_close_breaks": int(result["BB_UPPER_CLOSE_BREAK"].fillna(False).sum()),
             "bb_lower_close_breaks": int(result["BB_LOWER_CLOSE_BREAK"].fillna(False).sum()),
         }
-        event_columns = {
-            "BB_UPPER_TOUCH": "upper_intrabar_penetration",
-            "BB_LOWER_TOUCH": "lower_intrabar_penetration",
-            "BB_UPPER_CLOSE_BREAK": "upper_close_breakout",
-            "BB_LOWER_CLOSE_BREAK": "lower_close_breakout",
-        }
-        event_frames = []
-        for flag, event_name in event_columns.items():
-            selected = result.loc[result[flag].fillna(False),
-                                  ["date", "open", "high", "low", "close", "BB_UPPER", "BB_LOWER"]].copy()
-            selected["event_type"] = event_name
-            event_frames.append(selected)
-        events = (pd.concat(event_frames, ignore_index=True) if event_frames
-                  else pd.DataFrame(columns=["date", "open", "high", "low", "close", "BB_UPPER", "BB_LOWER", "event_type"]))
-        events = events.sort_values(["date", "event_type"])
+        events = build_bollinger_events(result)
         events.to_csv(ROOT / f"{SYMBOL}_{timeframe}_bollinger_events.csv", index=False, encoding="utf-8-sig")
     metadata = {
         "symbol": SYMBOL,
