@@ -139,3 +139,34 @@ Implementation committed in `scripts/calculate_indicators.py` (commit `600b5abf8
 Interpretation rule: an intrabar high/low crossing is recorded as a touch/penetration; a close outside the band is separately recorded as a confirmed close breakout. These are not treated as equivalent signals.
 
 Validation status: code committed, but execution and generated CSV/event outputs are not yet verified by a successful GitHub Actions run. MA periods (5/10/20/60) and Bollinger (20,2) are sensible starting defaults, not yet confirmed to match the user's charting platform.
+
+
+## 12. Indicator tests and successful execution confirmed (2027-01-02)
+
+Latest verified repository head before this status update:
+- Commit: `b8feab077c5f3759add406ba4b685cdc08a0a998`
+- Added automated tests in `tests/test_calculate_indicators.py`.
+- Updated `.github/workflows/test_fugle.yml` to run unit tests before fetching benchmark data.
+
+GitHub Actions Run #11:
+- Run: https://github.com/bendatacenter/kd-research/actions/runs/53178028661
+- Commit tested: `b8feab077c5f3759add406ba4b685cdc08a0a998`
+- Conclusion: success.
+- Unit tests: 4 passed; test cases cover KD warm-up and recursive initialization, flat 9-bar range RSV=50, indicator columns and simultaneous upper/lower Bollinger intrabar touches, and inclusion of the 13:30 closing-auction bar in the final derived 60m candle.
+- Market data benchmark steps for 2330/2454, IX0001 validation, and 2330 indicator calculation all completed successfully.
+- Artifact: `taiwan-market-data-benchmark`, ID `18417436497`, 27 files, 328,142 bytes, SHA256 `a3cf0845d4f6b54f573266d40502703e8c1aa8ca5399a034fe4ac51baa4ebb68`, expires 2027-01-31.
+
+Confirmed 2330 indicator outputs from Run #11:
+- 15m: 1,140 rows; KD 1,132 valid; MACD 1,107 valid; BB 1,121 valid.
+- Derived 60m: 300 rows; KD 292 valid; MACD 267 valid; BB 281 valid.
+- Derived daily: 60 rows; KD 52 valid; MACD 27 valid; BB 41 valid.
+- Moving averages MA5/10/20/60 are included in the generated indicator files.
+- Parameter defaults remain provisional and have not yet been matched against the user's charting software.
+
+Important status correction: the previous statements in sections 10 and 11 that indicator execution had not yet been verified were accurate at the time they were written, but are superseded by this section 12. Indicator generation is now confirmed by Run #11 logs and artifact upload. Numerical equivalence to the user's charting platform remains unverified.
+
+Next priorities:
+1. Compare 2330 KD/MACD/BB/MA values against the charting platform using identical timestamps and parameters.
+2. Add more deterministic tests for MACD histogram identity, SMA values, Bollinger band calculations and independent event-row recording.
+3. Investigate the current 60-session daily history limitation for MACD warm-up; extend only the authorized 2330 indicator-validation history if needed, without adding symbols.
+4. Keep the 15m-only raw intraday retention and derived 60m/daily architecture unchanged.
